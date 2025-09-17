@@ -14,21 +14,21 @@ TRUE  EQU 1
 ; Funciones a implementar:
 ;   - es_indice_ordenado
 global EJERCICIO_1A_HECHO
-EJERCICIO_1A_HECHO: db FALSE ; Cambiar por `TRUE` para correr los tests.
+EJERCICIO_1A_HECHO: db TRUE ; Cambiar por `TRUE` para correr los tests.
 
 ; Marca el ejercicio 1B como hecho (`true`) o pendiente (`false`).
 ;
 ; Funciones a implementar:
 ;   - indice_a_inventario
 global EJERCICIO_1B_HECHO
-EJERCICIO_1B_HECHO: db FALSE ; Cambiar por `TRUE` para correr los tests.
+EJERCICIO_1B_HECHO: db TRUE ; Cambiar por `TRUE` para correr los tests.
 
 ;########### ESTOS SON LOS OFFSETS Y TAMAÑO DE LOS STRUCTS
 ; Completar las definiciones (serán revisadas por ABI enforcer):
-ITEM_NOMBRE EQU ??
-ITEM_FUERZA EQU ??
-ITEM_DURABILIDAD EQU ??
-ITEM_SIZE EQU ??
+ITEM_NOMBRE EQU 0
+ITEM_FUERZA EQU 20
+ITEM_DURABILIDAD EQU 24
+ITEM_SIZE EQU 28
 
 ;; La funcion debe verificar si una vista del inventario está correctamente 
 ;; ordenada de acuerdo a un criterio (comparador)
@@ -59,11 +59,55 @@ es_indice_ordenado:
 	; ubicación según la convención de llamada. Prestá atención a qué
 	; valores son de 64 bits y qué valores son de 32 bits o 8 bits.
 	;
-	; r/m64 = item_t**     inventario
-	; r/m64 = uint16_t*    indice
-	; r/m16 = uint16_t     tamanio
-	; r/m64 = comparador_t comparador
-		ret
+	; r/m64 = item_t**     inventario    rdi 
+	; r/m64 = uint16_t*    indice        rsi
+	; r/m16 = uint16_t     tamanio		 dx
+	; r/m64 = comparador_t comparador	 rcx
+	push rbp
+	push rbx
+	push r12
+	push r13
+	push r14
+	sub rsp, 8
+	mov rbp, rsp 
+	xor r8, r8 ; este es mi indice
+	mov rbx, rdi; muevo inventario a no volatil
+	mov r12, rsi ; muevo indice a no volatil 
+	mov r13, rcx; comparador no volatil
+	movzx r14, dx; tamaño no volatil 
+
+	.ciclo:
+	movzx r9,word [r12 + r8*2 ]; recorro el indice 
+	movzx r10, WORD [r12+ r8*2 + 2];  y multipilico x 2 porque el array es de 2bytes
+	mov rdi, [rbx+ r9*8]; agarro el item en marcado x el indice 
+	mov rsi, [rbx+ r10*8]; aca hago * xq es un array de punteros (8)
+	call r13; la funcion comparar 
+	cmp al, 0; si son iguale el orden esta mal
+	je .epilogo_false
+	inc r8
+	mov rax, r8
+	inc rax
+	cmp r14, rax ;aca pregutno, hay un elemen mas? Si no, fin
+	je .epilogoTrue 
+	jmp .ciclo
+
+	.epilogoTrue:
+	mov rax, 1
+	jmp .epilogo
+
+	.epilogo_false:
+	mov rax, 0
+	
+	.epilogo:
+	add rsp, 8
+	pop r14
+	pop r13
+	pop r12
+	pop rbx
+	mov rsp, rbp
+	pop rbp
+	ret
+
 
 ;; Dado un inventario y una vista, crear un nuevo inventario que mantenga el
 ;; orden descrito por la misma.
@@ -91,7 +135,38 @@ indice_a_inventario:
 	; ubicación según la convención de llamada. Prestá atención a qué
 	; valores son de 64 bits y qué valores son de 32 bits o 8 bits.
 	;
-	; r/m64 = item_t**  inventario
-	; r/m64 = uint16_t* indice
-	; r/m16 = uint16_t  tamanio
+	; r/m64 = item_t**  inventario rdi
+	; r/m64 = uint16_t* indice rsi
+	; r/m16 = uint16_t  tamanio dx
+	push rbp
+	push rbx
+	push r12
+	push r13
+	push r14
+	sub rsp, 8
+	mov rbp, rsp 
+	xor r14, r14 ; este es mi indice
+	mov rbx, rdi; muevo inventario a no volatil
+	mov r12, rsi ; muevo indice a no volatil 
+	movzx r13, dx; tamaño no volatil 
+	lea rdi, [r13*8]; el tamaño de malloc es cant * bytes q en este caso en 8 
+	call malloc 
+
+	.ciclo:
+	movzx r9,word[r12 + r14*2 ]; recorro el indice 
+	mov rdi, [rbx+ r9*8]; agarro el item en marcado x el indice 
+	mov [rax + r14*8], rdi
+	inc r14
+	cmp r13, r14 ;aca pregutno, recorri todo?
+	je .epilogo
+	jmp .ciclo
+
+	.epilogo:
+	add rsp, 8
+	pop r14
+	pop r13
+	pop r12
+	pop rbx
+	mov rsp, rbp
+	pop rbp
 	ret

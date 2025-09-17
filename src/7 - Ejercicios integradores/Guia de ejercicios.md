@@ -582,3 +582,99 @@ Se deben tener en cuenta las siguientes consideraciones:
 - Las posiciones libres del campo tienen punteros nulos en lugar de apuntar a una carta.
 - El resultado debe ser escrito en las posiciones de memoria proporcionadas como parámetro.
 - El conteo incluye tanto a las cartas en juego cómo a las fuera de juego (siempre que estén visibles en el campo).
+
+
+
+
+
+
+
+
+
+
+
+
+
+.cargarNivel: 
+mov rsi, r8 
+shl rsi, 4 
+lea rax, [r15 + rsi] ; rax apunta al caso_t i 
+mov rdx, [rax + 8] ; rdx apunta al usuario_t 
+mov rcx, [rdx + 4] 
+cmp rcx, 0 
+je .cargar0 
+cmp rcx, 1; si nivel es == 1 
+je .cargar1 
+cmp rcx, 2 
+je .cargar2; si nivel es == 2 
+.seguimos2: 
+inc r8 
+cmp r8, rbx 
+je .epilogo 
+jmp .cargarNivel 
+
+
+
+.cargar0:
+mov rsi, r8
+shl rsi, 4
+lea rsi, [r15 + rsi]    ; origen
+
+mov rdi, r12
+mov rax, r9
+shl rax, 4
+add rdi, rax  ; destino
+
+; copiar primer qword (8 bytes)
+mov rax, [rsi]
+mov [rdi], rax
+
+; copiar segundo qword (8 bytes)
+mov rax, [rsi + 8]
+mov [rdi + 8], rax
+
+inc r9
+jmp .seguimos2
+
+.cargar1:
+mov rsi, r8
+shl rsi, 4
+lea rsi, [r15 + rsi]    ; origen
+
+mov rdi, r13
+mov rax, r10
+shl rax, 4
+add rdi, rax ; destino
+
+; copiar primer qword (8 bytes)
+mov rax, [rsi]
+mov [rdi], rax
+
+; copiar segundo qword (8 bytes)
+mov rax, [rsi + 8]
+mov [rdi + 8], rax
+
+inc r10
+jmp .seguimos2
+
+.cargar2:
+mov rsi, r8
+shl rsi, 4
+lea rsi, [r15 + rsi]    ; origen
+
+mov rdi, r14
+mov rax, r11
+shl rax, 4
+add rdi, rax
+   ; destino
+
+; copiar primer qword (8 bytes)
+mov rax, [rsi]
+mov [rdi], rax
+
+; copiar segundo qword (8 bytes)
+mov rax, [rsi + 8]
+mov [rdi + 8], rax
+
+inc r11
+jmp .seguimos2

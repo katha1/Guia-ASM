@@ -20,21 +20,21 @@ extern strcmp
 
 ;########### ESTOS SON LOS OFFSETS Y TAMAÑO DE LOS STRUCTS
 ; Completar las definiciones (serán revisadas por ABI enforcer):
-carta.en_juego EQU NO_COMPLETADO
-carta.nombre   EQU NO_COMPLETADO
-carta.vida     EQU NO_COMPLETADO
-carta.jugador  EQU NO_COMPLETADO
-carta.SIZE     EQU NO_COMPLETADO
+carta.en_juego EQU 0
+carta.nombre   EQU 1
+carta.vida     EQU 14
+carta.jugador  EQU 16
+carta.SIZE     EQU 18
 
-tablero.mano_jugador_rojo EQU NO_COMPLETADO
-tablero.mano_jugador_azul EQU NO_COMPLETADO
-tablero.campo             EQU NO_COMPLETADO
-tablero.SIZE              EQU NO_COMPLETADO
+tablero.mano_jugador_rojo EQU 0
+tablero.mano_jugador_azul EQU 8
+tablero.campo             EQU 16
+tablero.SIZE              EQU 416
 
-accion.invocar   EQU NO_COMPLETADO
-accion.destino   EQU NO_COMPLETADO
-accion.siguiente EQU NO_COMPLETADO
-accion.SIZE      EQU NO_COMPLETADO
+accion.invocar   EQU 0
+accion.destino   EQU 8
+accion.siguiente EQU 16
+accion.SIZE      EQU 24
 
 ; Variables globales de sólo lectura
 section .rodata
@@ -44,21 +44,21 @@ section .rodata
 ; Funciones a implementar:
 ;   - hay_accion_que_toque
 global EJERCICIO_1_HECHO
-EJERCICIO_1_HECHO: db FALSE
+EJERCICIO_1_HECHO: db TRUE
 
 ; Marca el ejercicio 2 como hecho (`true`) o pendiente (`false`).
 ;
 ; Funciones a implementar:
 ;   - invocar_acciones
 global EJERCICIO_2_HECHO
-EJERCICIO_2_HECHO: db FALSE
+EJERCICIO_2_HECHO: db TRUE
 
 ; Marca el ejercicio 3 como hecho (`true`) o pendiente (`false`).
 ;
 ; Funciones a implementar:
 ;   - contar_cartas
 global EJERCICIO_3_HECHO
-EJERCICIO_3_HECHO: db FALSE
+EJERCICIO_3_HECHO: db TRUE
 
 section .text
 
@@ -76,14 +76,50 @@ section .text
 ; ```
 global hay_accion_que_toque
 hay_accion_que_toque:
-	; Te recomendamos llenar una tablita acá con cada parámetro y su
-	; ubicación según la convención de llamada. Prestá atención a qué
-	; valores son de 64 bits y qué valores son de 32 bits o 8 bits.
-	;
-	; r/m64 = accion_t*  accion
-	; r/m64 = char*      nombre
-	xor rax, rax
-	ret
+push rbp
+mov rbp, rsp
+push r12
+push r13
+mov r12, rdi; accion* = rdi
+mov r13, rsi; char == r13
+cmp r12, 0
+je .no_nombre_igual
+
+
+
+.ciclo:
+mov rax, [r12+8]; Accedo a carta_t* 
+cmp rax, 0
+je .no_nombre_igual 
+add rax, 1
+mov rdi, rax; accedo a nombre[12];
+mov rsi, r13
+call strcmp
+cmp eax, 0
+je .nombre_igual
+;si no tiene el nombre igual
+mov r12, [r12+16]; muevo la nueva carta a r12
+;chekeo si es null
+mov r9, r12
+cmp r9, 0
+je .no_nombre_igual
+jmp .ciclo
+
+.nombre_igual:
+xor rax,rax
+mov rax, 1
+jmp .epilogo
+
+.no_nombre_igual:
+xor rax, rax
+mov rax, 0
+jmp .epilogo
+
+.epilogo:
+pop r13
+pop r12
+pop rbp
+ret
 
 ; Invoca las acciones que fueron encoladas en la secuencia proporcionada en el
 ; primer parámetro.
@@ -114,8 +150,52 @@ invocar_acciones:
 	; ubicación según la convención de llamada. Prestá atención a qué
 	; valores son de 64 bits y qué valores son de 32 bits o 8 bits.
 	;
-	; r/m64 = accion_t*  accion
-	; r/m64 = tablero_t* tablero
+	; rdi = accion_t*  accion
+	; rsi = tablero_t* tableropus
+	push rbp
+	mov rbp, rsp
+	push r12
+	push r13
+	mov r12, rdi
+	mov r13, rsi ;los guardo en no volatiles 
+	cmp r12, 0
+	je .epilogo
+
+	.analisis:
+	mov rax, [r12 + 8]; accedo a carta
+	cmp rax, 0
+	je .epilogo
+	mov r9b, byte[rax];accedo a en juego
+	cmp r9b, 0
+	je .continuar
+	;mov r10w, [rax+14]; accedo a vida 
+	;cmp r10w,0
+	;je .sacarDeJuego
+
+	mov r9, [r12]
+	mov rdi, r13
+	mov rsi, [r12 + 8]
+	call r9
+	;vuevlo a chekear vida 
+	mov rax, [r12+8]; accedo a vida 
+	mov r10w, [rax+14]; accedo a vida 
+	cmp r10w,0
+	je .sacarDeJuego
+	.continuar:
+	mov r12, [r12+16]; muevo a la porccima accion
+	cmp r12, 0
+	je .epilogo
+	jmp .analisis
+
+	.sacarDeJuego:
+	mov rax, [r12 + 8]; accedo a carta
+	mov byte[rax],0;accedo a en juego
+	jmp .continuar
+
+	.epilogo:
+	pop r13
+	pop r12
+	pop rbp
 	ret
 
 ; Cuenta la cantidad de cartas rojas y azules en el tablero.
@@ -143,7 +223,53 @@ contar_cartas:
 	; ubicación según la convención de llamada. Prestá atención a qué
 	; valores son de 64 bits y qué valores son de 32 bits o 8 bits.
 	;
-	; r/m64 = tablero_t* tablero
-	; r/m64 = uint32_t*  cant_rojas
-	; r/m64 = uint32_t*  cant_azules
+	; r/rdi = tablero_t* tablero
+	; r/rsi = uint32_t*  cant_rojas
+	; r/rdx = uint32_t*  cant_azules
+
+	; Completar las definiciones (serán revisadas por ABI enforcer):
+
+	push rbp
+	mov rbp, rsp
+	push r12
+	push r13
+	xor r9,r9; mi indice rojo
+	xor r10, r10; indice azul 
+	XOR r8, r8; mi indice de tablero
+	cmp rdi, 0
+	je .epilogo
+
+	.recorrerTablero
+	lea r11, [rdi + 16]; acedo al inicio del array (mater)
+	cmp r11, 0
+	je .epilogo
+	imul rax, r8, 8; indice
+	mov r13, [r11+rax]; veo si no es null
+	cmp r13, 0
+	je .seguimos
+	mov al, byte[r13+16]; aca entro a jugador
+	cmp al, 1
+	je .cartaRoja
+	cmp al, 2
+	je .cartaAzul
+	.seguimos:
+	inc r8
+	cmp r8, 50
+	je .epilogo
+	jmp .recorrerTablero 
+
+	.cartaRoja:
+	inc r9
+	jmp .seguimos
+
+	.cartaAzul:
+	inc r10
+	jmp .seguimos
+
+	.epilogo:
+	pop r12
+	pop r13
+	mov [rsi], r9
+	mov [rdx], r10
+	pop rbp
 	ret
